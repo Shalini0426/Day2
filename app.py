@@ -10,17 +10,14 @@ from langchain_core.tools import tool
 st.set_page_config(page_title="CareerMate AI", page_icon="💼", layout="wide")
 st.title("💼 CareerMate AI")
 st.write("Your AI-powered job search and career preparation assistant.")
-
 # 2. GOOGLE GEMINI API KEY
 try:
     API_KEY = st.secrets["GOOGLE_API_KEY"]
 except Exception:
     API_KEY = os.getenv("GOOGLE_API_KEY")
-
 if not API_KEY:
     st.error("Gemini API key is not configured.")
     st.stop()
-
 # 3. LOAD JOB DATA AND ADD FIVE SAMPLE ROLES
 @st.cache_data
 def load_jobs():
@@ -29,7 +26,6 @@ def load_jobs():
     missing = [col for col in required if col not in df.columns]
     if missing:
         raise ValueError(f"Missing columns in jobs.csv: {missing}")
-
     extra_jobs = pd.DataFrame([
         {"company": "Tech Solutions", "role": "Python Developer",
          "skills": "Python, Flask, SQL", "location": "Chennai", "experience": "Fresher"},
@@ -44,13 +40,12 @@ def load_jobs():
     ])
     df = pd.concat([df, extra_jobs], ignore_index=True)
     return df.drop_duplicates(subset=["company", "role", "location"])
-
 try:
     jobs_df = load_jobs()
 except Exception as error:
     st.error(f"Could not load jobs.csv: {error}")
     st.stop()
-
+    
 # 4. SKILL GAP CALCULATION
 def calculate_skill_gap(candidate_skills, required_skills):
     candidate = {s.strip().lower() for s in candidate_skills.split(",") if s.strip()}
@@ -65,9 +60,9 @@ def build_agent(api_key):
     llm = ChatGoogleGenerativeAI(
         model="gemini-3.5-flash-lite", 
         google_api_key=api_key, 
+        temperature=0,
     )
     df = load_jobs()
-
     @tool
     def analyze_resume(resume: str) -> str:
         """Extract education, skills, programming languages, projects and experience from a resume."""
@@ -81,13 +76,11 @@ def build_agent(api_key):
         Do not assume information that is not present.
         Resume: {resume}"""
         return llm.invoke(prompt).content
-
     @tool
     def search_jobs(keyword: str) -> str:
         """Search the sample job database by job role."""
         found = df[df["role"].str.contains(keyword, case=False, na=False)]
         return "No matching jobs found." if found.empty else found.to_string(index=False)
-
     @tool
     def match_jobs(candidate_skills: str) -> str:
         """Compare candidate skills with every job and calculate skill overlap."""
